@@ -158,7 +158,8 @@ def pick_quote(quote_preference):
         ],
     }
     quote_preference = quote_preference.strip().lower()
-    return random.choice(quotes.get(quote_preference, ["motivational"]))
+    return random.choice(quotes.get(quote_preference, quotes["motivational"]))
+
     
 
 
