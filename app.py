@@ -206,6 +206,8 @@ def home():
         with open("settings.json", "w") as f:
             json.dump(settings, f)
 
+        send_notification(settings)
+
         return render_template("home.html", posts=posts, settings=settings)
 
     else:
