@@ -1,5 +1,5 @@
 import random
-
+import requests
 from flask import Flask, render_template, request
 import json, os
 app = Flask(__name__)
@@ -20,6 +20,8 @@ posts = [
         'date_posted': 'November 06, 2026'
     }
 ]
+
+
 
 QUOTE_TYPES = [
     "motivational",
@@ -161,7 +163,18 @@ def pick_quote(quote_preference):
     return random.choice(quotes.get(quote_preference, quotes["motivational"]))
 
     
+def send_notification(settings):
+    topic = settings["ntfy_topic"].strip()
+    reason = settings["reason"]
+    quote = pick_quote(settings["quote"])
 
+    message = f"{reason}\n\n{quote}"
+    response = requests.post(
+        f"https://ntfy.sh/{topic}",
+        data=message.encode("utf-8"),
+        timeout=10,
+    )
+    response.raise_for_status()
 
 @app.route("/home", methods=['GET', 'POST'])
 def home():
