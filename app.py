@@ -267,14 +267,14 @@ def run_scheduler():
 
         time.sleep(30)
 
-        @app.post("/im-up")
-        def im_up():
-            with state_lock:
-                state = load_state()
-                state["confirmed_date"] = datetime.now().date().isoformat()
-                save_state(state)
+@app.post("/im-up")
+def im_up():
+    with state_lock:
+        state = load_state()
+        state["confirmed_date"] = datetime.now().date().isoformat()
+        save_state(state)
 
-            return redirect(url_for("home"))
+    return redirect(url_for("home"))
 
 
 
