@@ -180,7 +180,14 @@ def send_notification(settings):
     response.raise_for_status()
 
 def run_scheduler():
-    last_sent_date = None
+    # Load the last sent date from state.json if it exists
+    if os.path.exists("state.json"):
+        with open("state.json", "r") as f:
+            state = json.load(f)
+            last_sent_date = state.get("last_sent_date")
+    else:
+        last_sent_date = None
+
 
     while True:
         try:
@@ -195,9 +202,11 @@ def run_scheduler():
                 wake_time = datetime.strptime(wake_time_text, "%H:%M").time()
 
                 if now.time() >= wake_time:
-                    if last_sent_date != today:
+                    if last_sent_date != today.isoformat():
+                        last_sent_date = today.isoformat()
+                        with open("state.json", "w") as f:
+                            json.dump({"last_sent_date": last_sent_date}, f)
                         send_notification(settings)
-                        last_sent_date = today
         except FileNotFoundError:
             pass
         except (ValueError, requests.RequestException) as error:
