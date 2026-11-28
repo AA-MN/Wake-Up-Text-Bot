@@ -1,5 +1,8 @@
 import random
 import requests
+import threading
+import time
+from datetime import datetime
 from flask import Flask, render_template, request
 import json, os
 app = Flask(__name__)
@@ -176,6 +179,32 @@ def send_notification(settings):
     )
     response.raise_for_status()
 
+def run_scheduler():
+    last_sent_date = None
+
+    while True:
+        try:
+            with open("settings.json", "r") as f:
+                settings = json.load(f)
+
+            now = datetime.now()
+            today = now.date()
+            wake_time_text = settings.get("waketime")
+
+            if wake_time_text and (settings.get("ntfy_topic") or "").strip():
+                wake_time = datetime.strptime(wake_time_text, "%H:%M").time()
+
+                if now.time() >= wake_time:
+                    if last_sent_date != today:
+                        send_notification(settings)
+                        last_sent_date = today
+        except FileNotFoundError:
+            pass
+        except (ValueError, requests.RequestException) as error:
+            print(f"Scheduler: {error}")
+
+        time.sleep(30)
+
 @app.route("/home", methods=['GET', 'POST'])
 def home():
 
@@ -205,8 +234,6 @@ def home():
 
         with open("settings.json", "w") as f:
             json.dump(settings, f)
-
-        send_notification(settings)
 
         return render_template("home.html", posts=posts, settings=settings)
 
