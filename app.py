@@ -168,18 +168,19 @@ def pick_quote(quote_preference, used_quotes=()):
     return random.choice(available) if available else None
 
     
-def send_notification(settings):
+def send_notification(settings, used_quotes=()):
     topic = settings["ntfy_topic"].strip()
     reason = settings["reason"]
-    quote = pick_quote(settings["quote"])
+    quote = pick_quote(settings["quote"], used_quotes)
 
-    message = f"{reason}\n\n{quote}"
+    message = f"{reason}\n\n{quote}" if quote is not None else reason
     response = requests.post(
         f"https://ntfy.sh/{topic}",
         data=message.encode("utf-8"),
         timeout=10,
     )
     response.raise_for_status()
+    return quote
 
 
 MAX_NAGS = 10
