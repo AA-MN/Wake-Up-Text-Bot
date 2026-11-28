@@ -271,7 +271,6 @@ def home():
         reason = request.form.get("reason")
         quote = request.form.get("quote")
         ntfy_topic = request.form.get("ntfy_topic")
-        print(waketime, reason, quote, ntfy_topic)
         
         settings = {
             "waketime": waketime,
