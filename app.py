@@ -39,7 +39,7 @@ QUOTE_TYPES = [
     "calm_but_firm",
 ]
 
-def pick_quote(quote_preference):
+def pick_quote(quote_preference, used_quotes=()):
     quotes = {
         "motivational": [
             "You’ve kept bigger promises than this. Keep the one you made when you set the alarm.",
@@ -163,7 +163,9 @@ def pick_quote(quote_preference):
         ],
     }
     quote_preference = quote_preference.strip().lower()
-    return random.choice(quotes.get(quote_preference, quotes["motivational"]))
+    category_quotes = quotes.get(quote_preference, quotes["motivational"])
+    available = [quote for quote in category_quotes if quote not in used_quotes]
+    return random.choice(available) if available else None
 
     
 def send_notification(settings):
