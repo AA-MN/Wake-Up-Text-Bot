@@ -3,7 +3,7 @@ import requests
 import threading
 import time
 from datetime import datetime
-from flask import Flask, render_template, request
+from flask import Flask, redirect, render_template, request, url_for
 import json, os
 app = Flask(__name__)
 
@@ -213,6 +213,70 @@ def run_scheduler():
             print(f"Scheduler: {error}")
 
         time.sleep(30)
+
+MAX_NAGS = 3
+NAG_INTERVAL = 60 # 60 seconds
+state_lock = threading.Lock()
+
+def load_state():
+    try:
+        with open("state.json", "r") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+def save_state(state):
+    with open("state.json", "w") as f:
+        json.dump(state, f)
+    os.replace("state.json", "state.json")
+
+def run_scheduler():
+    while True:
+        try:
+            with open("settings.json", "r") as f:
+                settings = json.load(f)
+
+            with state_lock:
+                state = load_state()
+                now = datetime.now()
+                today = now.date().isoformat()
+                wake_time_text = settings.get("waketime")
+                topic = (settings.get("ntfy_topic") or "").strip()
+
+                if wake_time_text and topic:
+                    wake_time = datetime.strptime(wake_time_text, "%H:%M").time()
+                    sent_today = state.get("last_sent_date") == today
+                    nag_count = state.get("nag_count", 1) if sent_today else 0
+                    last_nag_at = state.get("last_nag_at", 0) if sent_today else 0
+
+                if (
+                    now.time() >= wake_time
+                    and state.get("confirmed_date") != today
+                    and nag_count < MAX_NAGS
+                    and time.time() - last_nag_at >= NAG_INTERVAL
+                ):
+                    send_notification(settings)
+                    state["last_sent_date"] = today
+                    state["nag_count"] = nag_count + 1
+                    state["last_nag_at"] = time.time()
+                    save_state(state)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, requests.RequestException) as error:
+            print(f"Scheduler: {error}")
+
+        time.sleep(30)
+
+        @app.post("/im-up")
+        def im_up():
+            with state_lock:
+                state = load_state()
+                state["confirmed_date"] = datetime.now().date().isoformat()
+                save_state(state)
+
+            return redirect(url_for("home"))
+
+
 
 @app.route("/home", methods=['GET', 'POST'])
 def home():
