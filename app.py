@@ -224,7 +224,13 @@ def run_scheduler():
                     and nag_count < MAX_NAGS
                     and time.time() - last_nag_at >= NAG_INTERVAL
                 ):
-                    send_notification(settings)
+                    used_quotes = state.get("used_quotes", []) if sent_today else []
+                    quote = send_notification(settings, used_quotes)
+
+                    if quote is not None:
+                        used_quotes.append(quote)
+
+                    state["used_quotes"] = used_quotes
                     state["last_sent_date"] = today
                     state["nag_count"] = nag_count + 1
                     state["last_nag_at"] = time.time()
