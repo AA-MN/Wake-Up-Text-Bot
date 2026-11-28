@@ -180,7 +180,7 @@ def send_notification(settings):
     response.raise_for_status()
 
 
-MAX_NAGS = 3
+MAX_NAGS = 10
 NAG_INTERVAL = 60 # 60 seconds
 state_lock = threading.Lock()
 
@@ -194,7 +194,7 @@ def load_state():
 def save_state(state):
     with open("state.json", "w") as f:
         json.dump(state, f)
-    os.replace("state.json", "state.json")
+    
 
 def run_scheduler():
     while True:
