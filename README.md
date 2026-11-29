@@ -94,3 +94,5 @@ The quote is selected at random. If you leave the reminder running, the next not
 - [ ] Display today’s reminder count and confirmation status on the home page.
 
 ## Demo
+
+[Watch the Wake-Up-Text-Bot demo on YouTube](https://youtu.be/-9s8gfVukTo)
