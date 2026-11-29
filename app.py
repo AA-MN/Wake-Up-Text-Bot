@@ -163,7 +163,7 @@ def pick_quote(quote_preference, used_quotes=()):
         ],
     }
     quote_preference = quote_preference.strip().lower()
-    category_quotes = quotes.get(quote_preference, quotes["motivational"])
+    category_quotes = quotes.get(quote_preference, quotes["motivational"]) # The category is a free text field so if its typed wrong or left blank, it still gives the user a quote.
     available = [quote for quote in category_quotes if quote not in used_quotes]
     return random.choice(available) if available else None
 
@@ -173,19 +173,19 @@ def send_notification(settings, used_quotes=()):
     reason = settings["reason"]
     quote = pick_quote(settings["quote"], used_quotes)
 
-    message = f"{reason}\n\n{quote}" if quote is not None else reason
+    message = f"{reason}\n\n{quote}" if quote is not None else reason # Keep sending the wake up reason after all quotes have been used
     response = requests.post(
         f"https://ntfy.sh/{topic}",
         data=message.encode("utf-8"),
-        timeout=10,
+        timeout=10, # The scheduler holds the state lock during this request, so a short timeout prevents a long delay in the next reminder, for the I'M up button.
     )
-    response.raise_for_status()
+    response.raise_for_status() # Let HTTP failures reach the scheduler before it uses a reminder or records the quote as used, so it can retry the reminder later.
     return quote
 
 
 MAX_NAGS = 10
 NAG_INTERVAL = 60 # 60 seconds
-state_lock = threading.Lock()
+state_lock = threading.Lock() # The Scheduler and "I'm up" routes share this lock so a reminder update cannot overwrite a confirmation update, and vice versa.
 
 def load_state():
     try:
@@ -202,7 +202,7 @@ def save_state(state):
 def run_scheduler():
     while True:
         try:
-            with open("settings.json", "r") as f:
+            with open("settings.json", "r") as f: # Reload settings on each check so a new wake time takes effect without restaring Flask.
                 settings = json.load(f)
 
             with state_lock:
@@ -215,30 +215,30 @@ def run_scheduler():
                 if wake_time_text and topic:
                     wake_time = datetime.strptime(wake_time_text, "%H:%M").time()
                     sent_today = state.get("last_sent_date") == today
-                    nag_count = state.get("nag_count", 1) if sent_today else 0
+                    nag_count = state.get("nag_count", 1) if sent_today else 0 # Older state files only stored the send date, so a matching date counts as one reminder.
                     last_nag_at = state.get("last_nag_at", 0) if sent_today else 0
 
-                if (
-                    now.time() >= wake_time
-                    and state.get("confirmed_date") != today
-                    and nag_count < MAX_NAGS
-                    and time.time() - last_nag_at >= NAG_INTERVAL
-                ):
-                    used_quotes = state.get("used_quotes", []) if sent_today else []
-                    quote = send_notification(settings, used_quotes)
+                    if ( # A check can happen just after the wake time, so an exact match could miss the reminder.
+                        now.time() >= wake_time
+                        and state.get("confirmed_date") != today
+                        and nag_count < MAX_NAGS
+                        and time.time() - last_nag_at >= NAG_INTERVAL # Use the last send time so checking every 30 seconds doesnt actually send a reminder every 30 seconds.
+                    ):
+                        used_quotes = state.get("used_quotes", []) if sent_today else [] # Keep today's quote history on the disk, in case of a restart, so it doesnt repeat a quote.
+                        quote = send_notification(settings, used_quotes)
 
-                    if quote is not None:
-                        used_quotes.append(quote)
+                        if quote is not None:
+                            used_quotes.append(quote)
 
-                    state["used_quotes"] = used_quotes
-                    state["last_sent_date"] = today
-                    state["nag_count"] = nag_count + 1
-                    state["last_nag_at"] = time.time()
-                    save_state(state)
+                        state["used_quotes"] = used_quotes
+                        state["last_sent_date"] = today
+                        state["nag_count"] = nag_count + 1
+                        state["last_nag_at"] = time.time()
+                        save_state(state)
         except FileNotFoundError:
-            pass
+            pass # On first starting, settings.json will not exist yet until the user saves their form.
         except (OSError, ValueError, requests.RequestException) as error:
-            print(f"Scheduler: {error}")
+            print(f"Scheduler: {error}") # A temporary file or network error should leave the scheduler available for the next check
 
         time.sleep(30)
 
@@ -246,7 +246,7 @@ def run_scheduler():
 def im_up():
     with state_lock:
         state = load_state()
-        state["confirmed_date"] = datetime.now().date().isoformat()
+        state["confirmed_date"] = datetime.now().date().isoformat() # store the date so that the confirmation expires tomorrow without a separate reset step.
         save_state(state)
 
     return redirect(url_for("home"))
@@ -293,4 +293,4 @@ def about():
 
 if __name__ == "__main__":
     threading.Thread(target=run_scheduler, daemon=True).start()
-    app.run(debug=True, use_reloader=False)
+    app.run(debug=True, use_reloader=False) # Disable Flask's reloader because its second process would start another scheduler thread.
